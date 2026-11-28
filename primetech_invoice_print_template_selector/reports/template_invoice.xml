@@ -273,6 +273,47 @@
                                     overflow:hidden;
                                     ">
 
+                                    <!-- REGLEMENTS (à gauche des totaux) -->
+                                    <t t-set="payments_vals" t-value="o.sudo().invoice_payments_widget and o.sudo().invoice_payments_widget['content'] or []"/>
+                                    <div style="float:left; width:56%; font-size:11px; color:#374151;">
+
+                                        <div style="border:1px solid #dce3ea; border-radius:4px;">
+                                            <div style="background:#f1f5f9; color:#1f4e78; font-weight:700; font-size:12px; padding:6px 10px; border-bottom:1px solid #dce3ea;">
+                                                RÈGLEMENT(S)
+                                            </div>
+                                            <table t-if="payments_vals" style="width:100%; border-collapse:collapse;">
+                                                <tr style="color:#6b7280; font-size:10px;">
+                                                    <td style="padding:4px 10px;">Date</td>
+                                                    <td style="padding:4px 6px;">Mode</td>
+                                                    <td style="padding:4px 6px;">Référence</td>
+                                                    <td style="padding:4px 10px; text-align:right;">Montant</td>
+                                                </tr>
+                                                <tr t-foreach="payments_vals" t-as="pay" style="border-top:1px solid #eef2f6;">
+                                                    <!-- Réf. complète « PIECE (libellé … avec Espèces) » : on garde la pièce, et le moyen
+                                                         de paiement quand le règlement vient du point de vente (pas de paiement Odoo). -->
+                                                    <t t-set="ref_full" t-value="pay.get('ref') or ''"/>
+                                                    <t t-set="pay_mode" t-value="pay.get('payment_method_name') or (' avec ' in ref_full and ref_full.rsplit(' avec ', 1)[1].rstrip(')')) or pay.get('journal_name')"/>
+                                                    <td style="padding:4px 10px; white-space:nowrap;">
+                                                        <span t-esc="pay['date']" t-options='{"widget": "date"}'/>
+                                                    </td>
+                                                    <td style="padding:4px 6px;">
+                                                        <span t-esc="pay_mode"/>
+                                                    </td>
+                                                    <td style="padding:4px 6px;">
+                                                        <span t-esc="ref_full.split(' (')[0]"/>
+                                                    </td>
+                                                    <td style="padding:4px 10px; text-align:right; white-space:nowrap; font-weight:600;">
+                                                        <span t-esc="pay['amount']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                                    </td>
+                                                </tr>
+                                            </table>
+                                            <div t-if="not payments_vals" style="padding:6px 10px; color:#6b7280;">
+                                                Aucun règlement enregistré à ce jour.
+                                            </div>
+                                        </div>
+
+                                    </div>
+
                                     <div style="
                                         width:340px;
                                         float:right;
