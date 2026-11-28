@@ -1,539 +1,317 @@
 <odoo>
 
+<!--
+    Facture client FAFA (bouton « Imprimer la facture »).
+    Mise en page uniquement en tableaux : wkhtmltopdf (moteur PDF d'Odoo) ne gère pas flexbox,
+    et les polices du serveur sont plus larges qu'en local, d'où des largeurs en %.
+    Appelé par main_report pour chaque facture `o`.
+-->
 <template id="template_invoice">
 
-        <t t-call="web.external_layout">
+    <t t-call="web.external_layout">
 
-            <t t-set="warranty_months"
-            t-value="env.context.get('warranty_months')"/>
+        <t t-set="warranty_label" t-value="env.context.get('warranty_label')"/>
+        <t t-set="cur" t-value="o.currency_id"/>
+        <t t-set="money" t-value="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+        <t t-set="lines" t-value="o.invoice_line_ids.sorted(lambda l: (l.sequence, l.id))"/>
+        <t t-set="product_lines" t-value="lines.filtered(lambda l: l.display_type == 'product')"/>
+        <t t-set="has_taxes" t-value="any(product_lines.mapped('tax_ids'))"/>
+        <t t-set="has_discount" t-value="any(product_lines.mapped('discount'))"/>
+        <t t-set="payments_vals" t-value="o.sudo().invoice_payments_widget and o.sudo().invoice_payments_widget['content'] or []"/>
+        <t t-set="paid_amount" t-value="o.amount_total - o.amount_residual"/>
+        <t t-set="is_refund" t-value="o.move_type == 'out_refund'"/>
+        <t t-set="residual_color" t-value="'#166534' if cur.is_zero(o.amount_residual) else '#b91c1c'"/>
 
-            <t t-set="warranty_label"
-            t-value="env.context.get('warranty_label')"/>
-            <t t-foreach="docs" t-as="o">
+        <div class="page fafa-invoice">
+            <style>
+                .fafa-invoice { font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 12px; }
+                .fafa-invoice table { border-collapse: collapse; }
+                /* La mise en page de la société (external_layout) stylise tous les tableaux : on repart de zéro. */
+                .fafa-invoice table, .fafa-invoice thead, .fafa-invoice tbody, .fafa-invoice tfoot, .fafa-invoice tr, .fafa-invoice td, .fafa-invoice th { border: none !important; background: transparent !important; box-shadow: none !important; }
+                .fafa-invoice .fi-strip td { background: #f3f6fa !important; }
+                .fafa-invoice .fi-strip td.fi-sep-left { border-left: 1px solid #dde4ec !important; }
+                .fafa-invoice .fi-lines th { background: #12304f !important; color: #ffffff !important; }
+                .fafa-invoice .fi-lines td { border-bottom: 1px solid #e8edf3 !important; }
+                .fafa-invoice .fi-lines tr.fi-alt td { background: #f8fafc !important; }
+                .fafa-invoice .fi-lines tr.fi-section td { background: #e8eef6 !important; }
+                .fafa-invoice .fi-total-head td { background: #12304f !important; color: #ffffff !important; }
+                .fafa-invoice tr.fi-rule td { border-top: 1px solid #e8edf3 !important; }
+                .fafa-invoice .fi-warranty td { background: #eef4fb !important; border-left: 4px solid #1b4f8c !important; }
+                .fafa-invoice .fi-label { font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; }
+                .fafa-invoice .fi-card { border: 1px solid #dde4ec; border-radius: 6px; }
+                .fafa-invoice .fi-card-title { background: #f3f6fa; color: #12304f; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; padding: 7px 12px; border-bottom: 1px solid #dde4ec; }
+                .fafa-invoice .fi-num { text-align: right; white-space: nowrap; }
+                .fafa-invoice .fi-lines th { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 9px 10px; }
+                .fafa-invoice .fi-lines td { padding: 9px 10px; vertical-align: top; }
+                .fafa-invoice .fi-lines thead { display: table-header-group; }
+                .fafa-invoice .fi-lines tr { page-break-inside: avoid; }
+                .fafa-invoice .fi-badge { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; }
+                .fafa-invoice .fi-paid { background: #dcfce7; color: #166534; }
+                .fafa-invoice .fi-partial { background: #fef3c7; color: #92400e; }
+                .fafa-invoice .fi-unpaid { background: #fee2e2; color: #991b1b; }
+                .fafa-invoice .fi-keep { page-break-inside: avoid; }
+            </style>
 
-                <main>
-
-                        <div class="page" style="font-family:Arial;">
- 
-                            <!-- HEADER -->
-                            <div style="width:100%; overflow:hidden; margin-bottom:35px;">
-
-                                <!-- BLOC GAUCHE -->
-                                <div style="
-                                    float:left;
-                                    width:55%;
-                                    margin-top:50px;
-                                   
-                                ">
-
-                                    <div style="
-                                        font-size:22px;
-                                        font-weight:700;
-                                        color:#0d4f9b;
-                                        letter-spacing:0.3px;
-                                    ">
-                                        FACTURE <span t-field="o.name"/>
-                                    </div>
-
+            <!-- ============ EN-TÊTE DU DOCUMENT : titre + client ============ -->
+            <table style="width:100%; margin-top:4px;">
+                <tr>
+                    <td style="width:52%; vertical-align:top; padding-right:18px;">
+                        <div class="fi-label" style="color:#1b4f8c;">
+                            <t t-if="is_refund">Avoir</t><t t-else="">Facture</t>
+                        </div>
+                        <div style="font-size:24px; font-weight:800; color:#12304f; line-height:1.2; margin:2px 0 8px 0;">
+                            <span t-field="o.name"/>
+                        </div>
+                        <t t-if="o.state == 'posted'">
+                            <span t-if="o.payment_state in ('paid', 'in_payment')" class="fi-badge fi-paid">PAYÉE</span>
+                            <span t-elif="o.payment_state == 'partial'" class="fi-badge fi-partial">PARTIELLEMENT PAYÉE</span>
+                            <span t-elif="o.payment_state == 'not_paid'" class="fi-badge fi-unpaid">NON PAYÉE</span>
+                        </t>
+                        <span t-if="o.state == 'draft'" class="fi-badge fi-partial">BROUILLON</span>
+                    </td>
+                    <td style="width:48%; vertical-align:top;">
+                        <div class="fi-card" style="border-left:4px solid #1b4f8c;">
+                            <div style="padding:10px 14px;">
+                                <div class="fi-label" style="margin-bottom:4px;">Facturé à</div>
+                                <div style="font-size:15px; font-weight:800; color:#12304f; margin-bottom:4px;">
+                                    <span t-esc="o.partner_id.name"/>
                                 </div>
-
-                                <!-- BLOC DROIT -->
-                                <div style="
-                                    float:right;
-                                    width:38%;
-                                    
-                                ">
-
-                                    <!-- DATE -->
-                                    <div style="
-                                        text-align:right;
-                                        font-size:18px;
-                                        font-weight:600;
-                                        color:#0d4f9b;
-                                        margin-bottom:60px;
-                                    ">
-                                        Date de facturation :
-                                        <span t-field="o.invoice_date"/>
-                                    </div>
-
-                                    <!-- CLIENT -->
-                                    <div style="
-                                        width:100%;
-                                        text-align:left;
-                                        word-wrap:break-word;
-                                        overflow-wrap:anywhere;
-                                        white-space:normal;
-                                        font-size:12px;
-                                        line-height:1.7;
-                                        margin-left:-20px;
-                                    ">
-
-                                        <!-- LABEL -->
-                                        <div style="
-                                            font-size:13px;
-                                            font-weight:900;
-                                            color:#7a8693;
-                                            margin-bottom:12px;
-                                            letter-spacing:0.6px;
-                                        ">
-                                            DOIT
-                                        </div>
-
-                                        <!-- NOM -->
-                                        <t t-if="o.partner_id.name">
-                                            <div style="margin-bottom:7px; font-size:16px;">
-                                                <span style="color:#163a5c; font-weight:700;">
-                                                    <t t-esc="o.partner_id.name"/>
-                                                </span>
-                                            </div>
-                                        </t>
-
-                                       <!-- TELEPHONE -->
-                                        <t t-if="o.partner_id.phone">
-                                            <div style="margin-bottom:7px; font-size:15px;">
-                                                <strong style="color:#111827; font-weight:800;">Tel:</strong>
-                                                <span style="color:#163a5c; font-weight:600;">
-                                                    <t t-esc="o.partner_id.phone"/>
-                                                </span>
-                                            </div>
-                                        </t>
-
-                                        <!-- ADRESSE COMPLETE -->
-                                        <t t-if="o.partner_id.contact_address">
-                                            <div style="margin-bottom:7px; font-size:15px; line-height:1.6;">
-                                                <strong style="color:#111827; font-weight:800;">Adresse:</strong>
-                                                <span style="color:#163a5c; font-weight:500;">
-                                                    <t t-esc="o.partner_id.contact_address.replace(o.partner_id.name, '')"/>
-                                                </span>
-                                            </div>
-                                        </t>
-
-                                        <!-- NIU -->
-                                        <t t-if="o.partner_id.vat">
-                                            <div style="margin-bottom:7px; font-size:15px;">
-                                                <strong style="color:#111827; font-weight:800;">NIU:</strong>
-                                                <span style="color:#163a5c; font-weight:600;">
-                                                    <t t-esc="o.partner_id.vat"/>
-                                                </span>
-                                            </div>
-                                        </t>
-
-                                    </div>
-
+                                <div t-if="o.partner_id.phone or o.partner_id.mobile" style="margin-bottom:2px;">
+                                    <span style="color:#64748b;">Tél. :</span>
+                                    <span t-esc="o.partner_id.phone or o.partner_id.mobile"/>
                                 </div>
-
+                                <div t-if="o.partner_id.email" style="margin-bottom:2px;">
+                                    <span style="color:#64748b;">E-mail :</span>
+                                    <span t-esc="o.partner_id.email"/>
+                                </div>
+                                <t t-set="address" t-value="', '.join(p for p in [o.partner_id.street, o.partner_id.street2, o.partner_id.city, o.partner_id.country_id.name] if p)"/>
+                                <div t-if="address" style="margin-bottom:2px;">
+                                    <span style="color:#64748b;">Adresse :</span>
+                                    <span t-esc="address"/>
+                                </div>
+                                <div t-if="o.partner_id.vat">
+                                    <span style="color:#64748b;">NIU :</span>
+                                    <span t-esc="o.partner_id.vat" style="font-weight:700;"/>
+                                </div>
                             </div>
+                        </div>
+                    </td>
+                </tr>
+            </table>
 
-                            <div style="clear:both;"></div>
+            <!-- ============ BANDEAU D'INFORMATIONS ============ -->
+            <table class="fi-strip" style="width:100%; margin-top:14px;">
+                <tr>
+                    <td style="width:25%; padding:9px 14px; vertical-align:top;">
+                        <div class="fi-label">Date de facturation</div>
+                        <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
+                            <span t-field="o.invoice_date"/>
+                        </div>
+                    </td>
+                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                        <div class="fi-label">Échéance</div>
+                        <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
+                            <span t-field="o.invoice_date_due"/>
+                        </div>
+                    </td>
+                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                        <div class="fi-label">Établie par</div>
+                        <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
+                            <span t-esc="(o.invoice_user_id or o.create_uid).name"/>
+                        </div>
+                    </td>
+                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                        <div class="fi-label">Source</div>
+                        <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
+                            <span t-esc="o.invoice_origin or o.ref or '-'"/>
+                        </div>
+                    </td>
+                </tr>
+            </table>
 
+            <!-- ============ LIGNES ============ -->
+            <t t-set="ncols" t-value="5 + (1 if has_discount else 0) + (1 if has_taxes else 0)"/>
+            <table class="fi-lines" style="width:100%; margin-top:16px;">
+                <thead>
+                    <tr>
+                        <th style="width:5%; text-align:center;">#</th>
+                        <th style="text-align:left;">Désignation</th>
+                        <th class="fi-num" style="width:9%;">Qté</th>
+                        <th class="fi-num" style="width:15%;">Prix unitaire</th>
+                        <th t-if="has_discount" class="fi-num" style="width:8%;">Remise</th>
+                        <th t-if="has_taxes" class="fi-num" style="width:11%;">Taxes</th>
+                        <th class="fi-num" style="width:17%;">Montant HT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <t t-set="index" t-value="0"/>
+                    <t t-foreach="lines" t-as="l">
+                        <tr t-if="l.display_type == 'line_section'" class="fi-section">
+                            <td t-att-colspan="ncols" style="font-weight:700; color:#12304f;">
+                                <span t-field="l.name"/>
+                            </td>
+                        </tr>
+                        <tr t-elif="l.display_type == 'line_note'">
+                            <td t-att-colspan="ncols" style="font-style:italic; color:#64748b;">
+                                <span t-field="l.name"/>
+                            </td>
+                        </tr>
+                        <t t-elif="l.display_type == 'product'">
+                            <t t-set="index" t-value="index + 1"/>
+                            <tr t-att-class="'fi-alt' if index % 2 == 0 else None">
+                                <td style="text-align:center; color:#94a3b8;"><t t-esc="index"/></td>
+                                <td style="color:#111827;"><span t-field="l.name"/></td>
+                                <td class="fi-num">
+                                    <t t-esc="int(l.quantity) if l.quantity == int(l.quantity) else l.quantity"/>
+                                </td>
+                                <td class="fi-num">
+                                    <span t-esc="l.price_unit" t-options="{'widget': 'float', 'precision': cur.decimal_places}"/>
+                                </td>
+                                <td t-if="has_discount" class="fi-num">
+                                    <t t-if="l.discount"><t t-esc="'%g' % l.discount"/> %</t>
+                                </td>
+                                <td t-if="has_taxes" class="fi-num" style="color:#64748b; font-size:11px;">
+                                    <span t-esc="', '.join(l.tax_ids.mapped('name'))"/>
+                                </td>
+                                <td class="fi-num" style="font-weight:700; color:#111827;">
+                                    <span t-esc="l.price_subtotal" t-options="money"/>
+                                </td>
+                            </tr>
+                        </t>
+                    </t>
+                </tbody>
+            </table>
 
+            <!-- ============ RÈGLEMENTS / MONTANT EN LETTRES  |  TOTAUX ============ -->
+            <table class="fi-keep" style="width:100%; margin-top:16px;">
+                <tr>
+                    <td style="width:57%; vertical-align:top; padding-right:16px;">
 
-                            <!-- INFOS -->
-                            <div style="margin-top:10px; font-size:12px; color:#111827;">
-
-                                <!-- DATE ÉCHÉANCE -->
-                                <span>
-                                    <span style="color:#000; font-weight:600;">Date d’échéance :</span>
-                                    <span style="color:#0d6efd; font-weight:600;">
-                                        <span t-field="o.invoice_date_due"/>
-                                    </span>
-                                </span>
-
-                                <span style="margin:0 6px; color:#111827;">|</span>
-
-                                <!-- AUTEUR -->
-                                <span>
-                                    <span style="color:#000; font-weight:600;">Auteur :</span>
-                                    <span style="color:#0d6efd; font-weight:600;">
-                                        <span t-field="o.create_uid"/>
-                                    </span>
-                                </span>
-
-                                <span style="margin:0 6px; color:#111827;">|</span>
-
-                                <!-- SOURCE -->
-                                <span>
-                                    <span style="color:#000; font-weight:600;">Source :</span>
-                                    <span style="color:#0d6efd; font-weight:600;">
-                                        <t t-if="o.invoice_origin">
-                                            <span t-field="o.invoice_origin"/>
-                                        </t>
-                                        <t t-else="">
-                                            -
-                                        </t>
-                                    </span>
-                                </span>
-
+                        <div class="fi-card">
+                            <div class="fi-card-title">Règlement(s)</div>
+                            <table t-if="payments_vals" style="width:100%; font-size:11px;">
+                                <tr style="color:#64748b; font-size:9px; text-transform:uppercase; letter-spacing:0.5px;">
+                                    <td style="padding:6px 6px 3px 12px;">Date</td>
+                                    <td style="padding:6px 6px 3px 6px;">Mode</td>
+                                    <td style="padding:6px 6px 3px 6px;">Référence</td>
+                                    <td class="fi-num" style="padding:6px 12px 3px 6px;">Montant</td>
+                                </tr>
+                                <tr t-foreach="payments_vals" t-as="pay" class="fi-rule">
+                                    <!-- Réf. « PIÈCE (libellé … avec Espèces) » : on garde la pièce ; pour une vente au point de
+                                         vente, le mode est le moyen de paiement, sinon le journal (évite « Manual Payment »). -->
+                                    <t t-set="ref_full" t-value="pay.get('ref') or ''"/>
+                                    <t t-set="pay_mode" t-value="(' avec ' in ref_full and ref_full.rsplit(' avec ', 1)[1].rstrip(')')) or pay.get('journal_name')"/>
+                                    <td style="padding:6px 6px 6px 12px; white-space:nowrap;">
+                                        <span t-esc="pay['date']" t-options="{'widget': 'date'}"/>
+                                    </td>
+                                    <td style="padding:6px;"><span t-esc="pay_mode"/></td>
+                                    <td style="padding:6px; color:#64748b;"><span t-esc="ref_full.split(' (')[0]"/></td>
+                                    <td class="fi-num" style="padding:6px 12px 6px 6px; font-weight:700;">
+                                        <span t-esc="pay['amount']" t-options="money"/>
+                                    </td>
+                                </tr>
+                            </table>
+                            <div t-if="not payments_vals" style="padding:9px 12px; color:#64748b; font-size:11px;">
+                                Aucun règlement enregistré à ce jour.
                             </div>
+                        </div>
 
-                            <!-- TABLE -->
+                        <div style="margin-top:12px; padding:10px 12px; background:#f3f6fa; font-size:11px; line-height:1.5;">
+                            <span style="color:#64748b;">
+                                <t t-if="is_refund">Le présent avoir</t><t t-else="">La présente facture</t>
+                                est arrêtée à la somme de :
+                            </span><br/>
+                            <strong style="font-size:13px; color:#12304f;">
+                                <span t-esc="cur.amount_to_text(o.amount_total)"/>
+                            </strong>
+                        </div>
 
-                            <table style="
-                                width:100%;
-                                margin-top:20px;
-                                border-collapse:collapse;
-                                font-size:13px;
-                                border:1px solid #dce3ea;
-                                ">
+                    </td>
+                    <td style="width:43%; vertical-align:top;">
 
-                                <!-- HEADER -->
-                                <thead>
-                                    <tr style="
-                                        background:#1f4e78;
-                                        color:white;
-                                        border-bottom:2px solid #163a5c;
-                                    ">
-                                        <th style="padding:10px; text-align:left;">
-                                            Désignation
-                                        </th>
-
-                                        <th style="padding:10px; text-align:right;">
-                                            Quantité
-                                        </th>
-
-                                        <th style="padding:10px; text-align:right;">
-                                            Prix Unitaire
-                                        </th>
-
-                                        <th style="padding:10px; text-align:right;">
-                                            Taxes
-                                        </th>
-
-                                        <th style="padding:10px; text-align:right;">
-                                            Montant
-                                        </th>
+                        <div class="fi-card">
+                            <!-- Total HT : toujours affiché, mis en évidence -->
+                            <table class="fi-total-head" style="width:100%;">
+                                <tr>
+                                    <td style="padding:12px 14px; font-size:12px; font-weight:700; letter-spacing:0.5px;">TOTAL HT</td>
+                                    <td class="fi-num" style="padding:12px 14px; font-size:17px; font-weight:800;">
+                                        <span t-field="o.amount_untaxed"/>
+                                    </td>
+                                </tr>
+                            </table>
+                            <table style="width:100%; font-size:12px;">
+                                <!-- Taxes et Total TTC : uniquement si une taxe est appliquée -->
+                                <t t-if="not cur.is_zero(o.amount_tax)">
+                                    <tr>
+                                        <td style="padding:8px 14px 4px 14px; color:#64748b;">Taxes</td>
+                                        <td class="fi-num" style="padding:8px 14px 4px 14px;">
+                                            <span t-esc="o.amount_tax" t-options="money"/>
+                                        </td>
                                     </tr>
-                                </thead>
+                                    <tr>
+                                        <td style="padding:4px 14px 8px 14px; font-weight:700;">Total TTC</td>
+                                        <td class="fi-num" style="padding:4px 14px 8px 14px; font-weight:700;">
+                                            <span t-field="o.amount_total"/>
+                                        </td>
+                                    </tr>
+                                </t>
+                                <tr t-if="not cur.is_zero(paid_amount)" class="fi-rule">
+                                    <td style="padding:8px 14px; color:#64748b;">Déjà réglé</td>
+                                    <td class="fi-num" style="padding:8px 14px; color:#166534; font-weight:700;">
+                                        <span t-esc="paid_amount" t-options="money"/>
+                                    </td>
+                                </tr>
+                                <tr class="fi-rule">
+                                    <td t-att-style="'padding:10px 14px; font-weight:800; font-size:13px; color:%s;' % residual_color">
+                                        Reste à payer
+                                    </td>
+                                    <td class="fi-num" t-att-style="'padding:10px 14px; font-weight:800; font-size:14px; color:%s;' % residual_color">
+                                        <span t-field="o.amount_residual"/>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
 
-                                <!-- BODY -->
-                                <tbody>
+                    </td>
+                </tr>
+            </table>
 
-                                    <t t-foreach="o.invoice_line_ids" t-as="l">
+            <!-- ============ GARANTIE ============ -->
+            <table t-if="warranty_label" class="fi-keep fi-warranty" style="width:100%; margin-top:14px;">
+                <tr>
+                    <td style="padding:10px 14px;">
+                        <span class="fi-label" style="color:#1b4f8c;">Garantie</span>
+                        <span style="font-size:13px; font-weight:800; color:#12304f; margin-left:8px;">
+                            <t t-esc="warranty_label"/>
+                        </span>
+                    </td>
+                </tr>
+            </table>
 
-                                        <tr style="
-                                            border-bottom:1px solid #e9eef3;
-                                        ">
+            <!-- ============ SIGNATURES ============ -->
+            <table class="fi-keep" style="width:100%; margin-top:30px;">
+                <tr>
+                    <td style="width:42%; text-align:center; vertical-align:top;">
+                        <div class="fi-label" style="font-size:10px; color:#12304f;">La Direction</div>
+                        <div style="height:56px;"></div>
+                        <div style="border-top:1px solid #94a3b8; margin:0 14%;"></div>
+                    </td>
+                    <td style="width:16%;"></td>
+                    <td style="width:42%; text-align:center; vertical-align:top;">
+                        <div class="fi-label" style="font-size:10px; color:#12304f;">Le Client</div>
+                        <div style="height:56px;"></div>
+                        <div style="border-top:1px solid #94a3b8; margin:0 14%;"></div>
+                    </td>
+                </tr>
+            </table>
 
-                                            <!-- DESCRIPTION -->
-                                            <td style="
-                                                padding:10px;
-                                                color:#1f2937;
-                                            ">
-                                                <span t-field="l.name"/>
-                                            </td>
+            <div style="margin-top:18px; font-size:9px; color:#94a3b8; text-align:right;">
+                Imprimé par <span t-esc="o.env.user.name"/> le
+                <span t-esc="context_timestamp(datetime.datetime.now()).strftime('%d/%m/%Y à %H:%M')"/>
+            </div>
+        </div>
 
-                                            <!-- QTY -->
-                                            <td style="
-                                                padding:10px;
-                                                text-align:right;
-                                                color:#374151;
-                                            ">
-                                                <span t-field="l.quantity"/>
-                                            </td>
-
-                                            <!-- UNIT PRICE -->
-                                            <td style="
-                                                padding:10px;
-                                                text-align:right;
-                                                color:#374151;
-                                            ">
-                                                <span t-field="l.price_unit"/>
-                                            </td>
-
-                                            <!-- TAX -->
-                                            <td style="
-                                                padding:10px;
-                                                text-align:right;
-                                                color:#374151;
-                                            ">
-                                                <span t-esc="', '.join(l.tax_ids.mapped('name'))"/>
-                                            </td>
-
-                                            <!-- SUBTOTAL -->
-                                            <td style="
-                                                padding:10px;
-                                                text-align:right;
-                                                font-weight:600;
-                                                color:#111827;
-                                            ">
-                                                <span t-field="l.price_subtotal"/>
-                                            </td>
-
-                                        </tr>
-
-                                    </t>
-
-                                </tbody>
-
-                                </table>
-                                <!-- TOTAL + REGLEMENT -->
-                                <div style="
-                                    margin-top:10px;
-                                    width:100%;
-                                    overflow:hidden;
-                                    ">
-
-                                    <!-- REGLEMENTS (à gauche des totaux) -->
-                                    <t t-set="payments_vals" t-value="o.sudo().invoice_payments_widget and o.sudo().invoice_payments_widget['content'] or []"/>
-                                    <div style="float:left; width:56%; font-size:11px; color:#374151;">
-
-                                        <div style="border:1px solid #dce3ea; border-radius:4px;">
-                                            <div style="background:#f1f5f9; color:#1f4e78; font-weight:700; font-size:12px; padding:6px 10px; border-bottom:1px solid #dce3ea;">
-                                                RÈGLEMENT(S)
-                                            </div>
-                                            <table t-if="payments_vals" style="width:100%; border-collapse:collapse;">
-                                                <tr style="color:#6b7280; font-size:10px;">
-                                                    <td style="padding:4px 10px;">Date</td>
-                                                    <td style="padding:4px 6px;">Mode</td>
-                                                    <td style="padding:4px 6px;">Référence</td>
-                                                    <td style="padding:4px 10px; text-align:right;">Montant</td>
-                                                </tr>
-                                                <tr t-foreach="payments_vals" t-as="pay" style="border-top:1px solid #eef2f6;">
-                                                    <!-- Réf. complète « PIECE (libellé … avec Espèces) » : on garde la pièce, et le moyen
-                                                         de paiement quand le règlement vient du point de vente (pas de paiement Odoo). -->
-                                                    <t t-set="ref_full" t-value="pay.get('ref') or ''"/>
-                                                    <t t-set="pay_mode" t-value="pay.get('payment_method_name') or (' avec ' in ref_full and ref_full.rsplit(' avec ', 1)[1].rstrip(')')) or pay.get('journal_name')"/>
-                                                    <td style="padding:4px 10px; white-space:nowrap;">
-                                                        <span t-esc="pay['date']" t-options='{"widget": "date"}'/>
-                                                    </td>
-                                                    <td style="padding:4px 6px;">
-                                                        <span t-esc="pay_mode"/>
-                                                    </td>
-                                                    <td style="padding:4px 6px;">
-                                                        <span t-esc="ref_full.split(' (')[0]"/>
-                                                    </td>
-                                                    <td style="padding:4px 10px; text-align:right; white-space:nowrap; font-weight:600;">
-                                                        <span t-esc="pay['amount']" t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                                                    </td>
-                                                </tr>
-                                            </table>
-                                            <div t-if="not payments_vals" style="padding:6px 10px; color:#6b7280;">
-                                                Aucun règlement enregistré à ce jour.
-                                            </div>
-                                        </div>
-
-                                    </div>
-
-                                    <div style="
-                                        width:340px;
-                                        float:right;
-                                        border:1px solid #dce3ea;
-                                        padding:12px 15px;
-                                        background:#f8fafc;
-                                        border-radius:4px;
-                                        line-height:1.3;
-                                    ">
-
-                                        <!-- TOTAL HT : toujours affiché, mis en évidence -->
-                                        <div style="
-                                            overflow:hidden;
-                                            
-                                            
-                                            margin:-12px -15px 8px -15px;
-                                            padding:10px 15px;
-                                            background:#1f4e78;
-                                            color:#ffffff;
-                                            border-radius:4px 4px 0 0;
-                                            font-size:17px;
-                                            font-weight:800;
-                                         ">
-                                            <span>Total HT :</span>
-                                            <span style="float:right;" t-field="o.amount_untaxed"/>
-                                        </div>
-
-                                        <!-- TAXES et TOTAL TTC : uniquement si une taxe est appliquée -->
-                                        <t t-if="not o.currency_id.is_zero(o.amount_tax)">
-                                            <div style="
-                                                overflow:hidden;
-                                                
-                                                margin-bottom:6px;
-                                                font-size:13px;
-                                                color:#374151;
-                                            ">
-                                                <strong>Taxes :</strong>
-
-                                                <span style="float:right;" t-esc="o.amount_tax"
-                                                    t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                                            </div>
-                                            <div style="
-                                                overflow:hidden;
-                                                
-                                                padding-top:6px;
-                                                padding-bottom:6px;
-                                                border-top:1px solid #dce3ea;
-                                                font-size:14px;
-                                                font-weight:700;
-                                                color:#374151;
-                                                ">
-                                                <span>Total TTC :</span>
-                                                <span style="float:right;" t-field="o.amount_total"/>
-                                            </div>
-                                        </t>
-
-                                        <!-- MONTANT REGLE (seulement si paiement existant) -->
-                                        <t t-if="o.amount_total - o.amount_residual > 0">
-                                            <div style="
-                                                overflow:hidden;
-                                                
-                                                margin-top:8px;
-                                                margin-bottom:5px;
-                                                font-size:13px;
-                                                color:#374151;
-                                            ">
-                                                <strong>Réglé :</strong>
-
-                                                <span style="float:right;" t-esc="o.amount_total - o.amount_residual"
-                                                    t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
-                                            </div>
-                                        </t>
-
-                                        <!-- RESTE -->
-                                        <div style="
-                                            overflow:hidden;
-                                            
-                                            padding-top:6px;
-                                            border-top:1px dashed #cbd5e1;
-                                            font-size:14px;
-                                            font-weight:700;
-                                            color:#dc2626;
-                                            ">
-                                            <span>Reste à payer :</span>
-                                            <span style="float:right;" t-field="o.amount_residual"/>
-                                        </div>
-
-                                        <!-- ETAT -->
-                                        <t t-if="o.payment_state">
-                                            <div style="
-                                                margin-top:8px;
-                                                text-align:right;
-                                                font-size:12px;
-                                            ">
-
-                                                <t t-if="o.payment_state == 'paid'">
-                                                    <span style="color:#15803d; font-weight:bold;">
-                                                        PAYÉE
-                                                    </span>
-                                                </t>
-
-                                                <t t-if="o.payment_state == 'partial'">
-                                                    <span style="color:#d97706; font-weight:bold;">
-                                                        PARTIELLE
-                                                    </span>
-                                                </t>
-
-                                                <t t-if="o.payment_state == 'not_paid'">
-                                                    <span style="color:#dc2626; font-weight:bold;">
-                                                        NON PAYÉE
-                                                    </span>
-                                                </t>
-
-                                            </div>
-                                        </t>
-
-                                    </div>
-
-                                </div>
-                                <!-- TEXT AMOUNT -->
-                                <div style="
-                                    margin-top:14px;
-                                    padding:10px 0;
-                                    font-size:13px;
-                                    line-height:26px;
-                                    color:#111827;
-                                    ">
-
-                                    La présente FACTURE
-                                    <strong t-field="o.name"/>
-
-                                    est arrêtée à la somme de :
-
-                                    <strong style="
-                                        font-size:15px;
-                                        font-weight:600;
-                                        color:#1f4e78;
-                                    ">
-                                        <span t-esc="o.currency_id.amount_to_text(o.amount_total)"/>
-                                    </strong>
-
-                                </div>
-
-                                <!-- PRINT INFO -->
-                                <div style="margin-top:10px; font-size:10px; color:#777;">
-                                    Imprimé par <span t-esc="o.env.user.name"/>
-                                    le
-                                    <span t-esc="datetime.datetime.now().strftime('%d/%m/%Y %H:%M:%S')"/>
-                                </div>
-
-                                <!-- GARANTIE -->
-                                <div style="
-                                    margin-top:10px;
-                                    width:100%;
-                                    display:flex;
-                                    justify-content:flex-end;
-                                    ">
-
-                                    <div style="
-                                        width:280px;
-                                        padding:8px 12px;
-                                        border-left:4px solid #1f4e78;
-                                        background:#f8fafc;
-                                        border-radius:4px;
-                                        font-size:18px;
-                                        color:#1f4e78;
-                                        font-weight:600;
-                                    ">
-
-                                        <span style="color:#374151; font-weight:700;">
-                                            GARANTIE :
-                                        </span>
-
-                                        <span style="font-size:16px; font-weight:800; color:#1f4e78;">
-                                            <t t-esc="warranty_label"/>
-                                        </span>
-
-                                    </div>
-
-                                </div>
-
-                                <!-- SIGNATURE -->
-                                <div style="
-                                    margin-top:50px;
-                                    width:100%;
-                                    overflow:hidden;
-                                    ">
-
-                                    <!-- DIRECTION -->
-                                    <div style="
-                                        float:left;
-                                        width:45%;
-                                        text-align:center;
-                                    ">
-                                        <strong style="color:#000; font-size:18px;">
-                                            LA DIRECTION
-                                        </strong>
-                                    </div>
-
-                                    <!-- CLIENT -->
-                                    <div style="
-                                        float:right;
-                                        width:45%;
-                                        text-align:center;
-                                    ">
-                                        <strong style="color:#000; font-size:18px;">
-                                            LE CLIENT
-                                        </strong>
-                                    </div>
-
-                                </div>
-
-                    </div>
-
-                </main>
-
-            </t>
-
-        </t>
-
+    </t>
 
 </template>
 

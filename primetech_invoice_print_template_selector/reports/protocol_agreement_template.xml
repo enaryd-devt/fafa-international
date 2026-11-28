@@ -2,151 +2,201 @@
 
 <odoo>
 
+    <!--
+        Protocole d'accord SAV, imprimé à la suite de la facture (option de « Imprimer la facture »).
+        Texte juridique inchangé ; mise en page en tableaux (wkhtmltopdf ne gère pas flexbox).
+    -->
     <template id="protocol_agreement_template">
 
         <t t-call="web.external_layout">
-                <t t-set="warranty_months"
-                t-value="env.context.get('warranty_months')"/>
 
-                <t t-set="warranty_label"
-                t-value="env.context.get('warranty_label')"/>
+            <t t-set="warranty_label" t-value="env.context.get('warranty_label')"/>
+            <t t-set="sold_lines" t-value="o.invoice_line_ids.filtered(lambda l: l.display_type == 'product')"/>
 
+            <div class="page fafa-sav">
+                <style>
+                    .fafa-sav { font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 11px; line-height: 1.45; }
+                    .fafa-sav table { border-collapse: collapse; }
+                    /* La mise en page de la société (external_layout) stylise tous les tableaux : on repart de zéro. */
+                    .fafa-sav table, .fafa-sav thead, .fafa-sav tbody, .fafa-sav tr, .fafa-sav td, .fafa-sav th { border: none !important; background: transparent !important; box-shadow: none !important; }
+                    .fafa-sav .fs-label { font-size: 9px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; }
+                    .fafa-sav .fs-card { border: 1px solid #dde4ec; border-left: 4px solid #1b4f8c; border-radius: 6px; padding: 9px 12px; }
+                    .fafa-sav .fs-title td { background: #12304f !important; color: #ffffff !important; }
+                    .fafa-sav .fs-items th { background: #eef2f7 !important; color: #12304f; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; padding: 5px 8px; }
+                    .fafa-sav .fs-items td { padding: 4px 8px; border-bottom: 1px solid #eef2f6 !important; }
+                    .fafa-sav .fs-art td { padding: 3px 0; vertical-align: top; text-align: justify; }
+                    .fafa-sav .fs-art td.fs-num { width: 58px; padding-right: 8px; }
+                    .fafa-sav .fs-pill { display: inline-block; background: #e8eef6; color: #12304f; font-weight: 700; font-size: 9px; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
+                    .fafa-sav .fs-warranty td { background: #eef4fb !important; border-left: 4px solid #1b4f8c !important; }
+                    .fafa-sav .fs-keep { page-break-inside: avoid; }
+                </style>
 
-                        <!--========================= -->
-                        <!-- PAGE CONTRAT SAV -->
-                        <!-- ========================= -->
+                <!-- ============ TITRE ============ -->
+                <table class="fs-title" style="width:100%;">
+                    <tr>
+                        <td style="padding:12px 16px;">
+                            <div style="font-size:9px; letter-spacing:1.2px; text-transform:uppercase; color:#b9cbe0;">Protocole d'accord</div>
+                            <div style="font-size:19px; font-weight:800; letter-spacing:0.4px;">SERVICE APRÈS-VENTE (SAV)</div>
+                        </td>
+                        <td style="padding:12px 16px; text-align:right; vertical-align:bottom; font-size:10px; color:#dbe6f3;">
+                            Facture <strong style="color:#ffffff;" t-field="o.name"/><br/>
+                            du <span t-field="o.invoice_date"/>
+                        </td>
+                    </tr>
+                </table>
 
-                        
-                                <div style="
-                                    font-size:13px;
-                                    line-height:1.3;
-                                    color:#111827;
-                                    ">
-                                    <h2 style="
-                                        text-align:center;
-                                        font-size:26px;
-                                        font-weight:800;
-                                        color:#163a5c;
-                                        margin-bottom:12px;
-                                        letter-spacing:0.5px;
-                                    ">
-                                        SERVICE APRÈS VENTE (SAV)
-                                    </h2>
-
-                                    <p style="margin:0 0 3px 0;">
-                                        ENTRE LES SOUSSIGNÉS :
-                                    </p>
-
-                                    <p style="margin:0 0 3px 0;">
-                                        - ETS FAFFA INTERNATIONAL ; BP : 8627 DOUALA ; TEL : 691555812 - 233419048<br/>
-                                        Désigné dans tout ce qui suit, le <strong>VENDEUR</strong>
-                                    </p>
-
-                                    <p style="margin:0 0 3px 0;">
-                                        ET :
-                                    </p>
-
-                                    <p style="margin:0 0 3px 0;">
-                                        - Mr/Mme : <strong><t t-esc="o.partner_id.name"/></strong><br/>
-
-                                        <t t-if="o.partner_id.function">
-                                            - PROFESSION : <strong><t t-esc="o.partner_id.function"/></strong><br/>
-                                        </t>
-
-                                        <t t-if="o.partner_id.vat">
-                                            - N° CNI / NIU : <strong><t t-esc="o.partner_id.vat"/></strong><br/>
-                                        </t>
-
-                                        <t t-if="o.partner_id.phone">
-                                            - TEL : <strong><t t-esc="o.partner_id.phone"/></strong><br/>
-                                        </t>
-
-                                        Désigné dans tout ce qui suit, l’<strong>ACHETEUR</strong><br/><br/>
-                                    </p>
-
-                                    <p style="margin:4px 0 3px 0; font-weight:700;">
-                                        IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT :
-                                    </p>
-
-                                    <p style="font-size:14.5px; line-height:1.7; color:#111827; text-align: justify;">
-                                        <strong>Article 1 <t t-esc="idx"/></strong> :
-                                            le vendeur désigné vend 
-                                            <t t-set="idx" t-value="0"/>
-                                        <t t-foreach="o.invoice_line_ids" t-as="l">
-                                                <t t-set="idx" t-value="idx + 1"/>
-                                                <span t-esc="'%02d' % int(l.quantity)"/>  <span t-esc="l.name.split(']', 1)[-1].strip()"/>, 
-                                        </t> en bon état de fonctionnement moyennant un montant de :<strong> <span t-field="o.amount_total"/> (<span t-esc="o.currency_id.amount_to_text(o.amount_total)"/>)</strong><br/>
-
-                                        <strong>Article 2</strong> : l’acheteur désigné ci-dessus prend connaissance du présent contrat avant tout achat ou avance faite au vendeur.<br/>
-
-                                        <strong>Article 3</strong> : la réservation de la machine ne peut être définitive qu’après un versement représentant les 1/3 du montant consenti entre les parties.<br/>
-
-                                        <strong>Article 4</strong> : en cas d’une avance faite, les modalités de versement seront définies de commun accord pour une durée maximum de (06) mois.<br/>
-
-                                        <strong>Article 5</strong> : le paiement de solde tout compte annule les Article 3 et 4 du présent contrat et l’acquéreur est tenu d’emporter immédiatement sa machine sans autre forme de procédure.<br/>
-
-                                        <strong>Article 6</strong> : en cas de désistement unilatéral de la part du client(e), le vendeur retient les 10% pour dommage et intérêt du montant préalablement fait et le premier est tenu d’attendre la vente du dit appareil sur une période de (06) mois à compter de la date de sa déclaration.<br/>
-
-                                        <strong>Article 7</strong> : le choix de la machine est fait par le client(e) en toute conscience, il (elle) peut se faire assister par l’un de nos hôtesses de vente. Toute fois le choix définitif revient au client(e).<br/>
-
-                                        <strong>Article 8</strong> : le vendeur ne saurait être responsable des dommages causés directement et/ou indirectement par le (la) client(e) à l’usage (manutention, foudre, mauvais usage etc.…). Le (la) client (e) devrait avoir un régulateur de tension de 5000W.<br/>
-
-                                        <strong>Article 9</strong> : la garantie fixée pour une durée de <strong> <t t-esc="warranty_label"/> </strong> au profit du (de la) client(e) et la maintenance  <strong> <t t-esc="warranty_label"/> </strong>. Les pièces de rechange incombent au propriétaire de la machine durant ce délai de  <strong> <t t-esc="warranty_label"/> </strong>. Durant la période de garantie, le vendeur ne prend pas en charge la carte mère, les malaxeurs, les vices, les couvercles, les roues, les roulements, le bloc et les joints.<br/>
-
-                                        <strong>Article 10</strong> : la machine demeure la propriété du vendeur jusqu’au paiement définitif des sommes dues à l’Article 1 du présent contrat.<br/>
-
-                                        <strong>Article 11</strong> : l’acheteur déclare et rassure le bon fonctionnement de la machine avant la sortie de la boutique pour son entrée en jouissance.<br/>
-
-                                        <strong>Article 12</strong> : en cas de litige, seuls les tribunaux de DOUALA seront compétents.<br/>
-
-                                        <strong>Article 13</strong> : les modalités définies à l’Article 4 impartissent aux parties en cas de résiliation et, l’un ou l’autre ne peut être notifié que par voie d’huissier.<br/>
-
-                                        <strong>signé pour servir et valoir ce que de droit.</strong>
-
-                                    </p>
+                <!-- ============ PARTIES ============ -->
+                <div class="fs-label" style="margin:12px 0 6px 0;">Entre les soussignés</div>
+                <table style="width:100%;">
+                    <tr>
+                        <td style="width:50%; vertical-align:top; padding-right:8px;">
+                            <div class="fs-card">
+                                <div class="fs-label" style="color:#1b4f8c;">Le vendeur</div>
+                                <div style="font-size:13px; font-weight:800; color:#12304f; margin:2px 0;">ETS FAFFA INTERNATIONAL</div>
+                                <div>BP : 8627 DOUALA</div>
+                                <div>TEL : 691555812 - 233419048</div>
+                                <div style="color:#64748b; margin-top:3px;">Désigné dans tout ce qui suit, le <strong style="color:#12304f;">VENDEUR</strong></div>
+                            </div>
+                        </td>
+                        <td style="width:50%; vertical-align:top; padding-left:8px;">
+                            <div class="fs-card">
+                                <div class="fs-label" style="color:#1b4f8c;">L'acheteur</div>
+                                <div style="font-size:13px; font-weight:800; color:#12304f; margin:2px 0;">
+                                    Mr/Mme <t t-esc="o.partner_id.name"/>
                                 </div>
-                                <!-- SIGNATURE -->
-                                <div style="
-                                    margin-top:10px;
-                                    width:100%;
-                                    overflow:hidden;
-                                    ">
+                                <div t-if="o.partner_id.function">PROFESSION : <strong t-esc="o.partner_id.function"/></div>
+                                <div t-if="o.partner_id.vat">N° CNI / NIU : <strong t-esc="o.partner_id.vat"/></div>
+                                <div t-if="o.partner_id.phone or o.partner_id.mobile">TEL : <strong t-esc="o.partner_id.phone or o.partner_id.mobile"/></div>
+                                <div style="color:#64748b; margin-top:3px;">Désigné dans tout ce qui suit, l'<strong style="color:#12304f;">ACHETEUR</strong></div>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
 
-                                    <!-- LE VENDEUR -->
-                                    <div style="
-                                        float:left;
-                                        width:45%;
-                                        text-align:center;
-                                        ">
-                                        <strong style="color:#000; font-size:16px;">
-                                            LE VENDEUR
-                                        </strong>
-                                    </div>
+                <div style="margin:12px 0 6px 0; font-size:11px; font-weight:800; color:#12304f; letter-spacing:0.5px;">
+                    IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT :
+                </div>
 
-                                    <!-- L'ACHETEUR -->
-                                    <div style="
-                                        float:right;
-                                        width:45%;
-                                        text-align:center;
-                                        ">
-                                        <strong style="color:#000; font-size:16px;">
-                                            L'ACHETEUR
-                                        </strong>
-                                    </div>
+                <!-- ============ ARTICLE 1 : objet de la vente ============ -->
+                <table class="fs-art" style="width:100%;">
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 1</span></td>
+                        <td>
+                            Le vendeur désigné vend les articles ci-dessous en bon état de fonctionnement moyennant un montant de :
+                            <strong style="color:#12304f;"><span t-field="o.amount_total"/></strong>
+                            (<span t-esc="o.currency_id.amount_to_text(o.amount_total)"/>).
+                            <table class="fs-items" style="width:100%; margin:5px 0 3px 0;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:12%; text-align:center;">Qté</th>
+                                        <th style="text-align:left;">Désignation</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="sold_lines" t-as="l">
+                                        <td style="text-align:center; font-weight:700;">
+                                            <span t-esc="'%02d' % int(l.quantity)"/>
+                                        </td>
+                                        <td><span t-esc="(l.name or '').split(']', 1)[-1].strip()"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
 
-                                </div>
-                                <!-- DATE -->
-                                <div style="
-                                            text-align:letf;
-                                            font-size:13px;
-                                            font-weight:600;
-                                            color:#0d4f9b;
-                                        
-                                        ">
-                                            <br/><br/><br/>
-                                            DOUALA LE :
-                                            <span t-field="o.invoice_date"/>
-                                </div>       
+                <!-- ============ ARTICLES 2 à 13 ============ -->
+                <table class="fs-art" style="width:100%;">
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 2</span></td>
+                        <td>L'acheteur désigné ci-dessus prend connaissance du présent contrat avant tout achat ou avance faite au vendeur.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 3</span></td>
+                        <td>La réservation de la machine ne peut être définitive qu'après un versement représentant les 1/3 du montant consenti entre les parties.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 4</span></td>
+                        <td>En cas d'une avance faite, les modalités de versement seront définies de commun accord pour une durée maximum de (06) mois.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 5</span></td>
+                        <td>Le paiement de solde tout compte annule les Article 3 et 4 du présent contrat et l'acquéreur est tenu d'emporter immédiatement sa machine sans autre forme de procédure.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 6</span></td>
+                        <td>En cas de désistement unilatéral de la part du client(e), le vendeur retient les 10% pour dommage et intérêt du montant préalablement fait et le premier est tenu d'attendre la vente du dit appareil sur une période de (06) mois à compter de la date de sa déclaration.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 7</span></td>
+                        <td>Le choix de la machine est fait par le client(e) en toute conscience, il (elle) peut se faire assister par l'un de nos hôtesses de vente. Toute fois le choix définitif revient au client(e).</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 8</span></td>
+                        <td>Le vendeur ne saurait être responsable des dommages causés directement et/ou indirectement par le (la) client(e) à l'usage (manutention, foudre, mauvais usage etc.…). Le (la) client (e) devrait avoir un régulateur de tension de 5000W.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 9</span></td>
+                        <td>
+                            La garantie fixée pour une durée de <strong t-esc="warranty_label"/> au profit du (de la) client(e) et la maintenance
+                            <strong t-esc="warranty_label"/>. Les pièces de rechange incombent au propriétaire de la machine durant ce délai de
+                            <strong t-esc="warranty_label"/>. Durant la période de garantie, le vendeur ne prend pas en charge la carte mère,
+                            les malaxeurs, les vices, les couvercles, les roues, les roulements, le bloc et les joints.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 10</span></td>
+                        <td>La machine demeure la propriété du vendeur jusqu'au paiement définitif des sommes dues à l'Article 1 du présent contrat.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 11</span></td>
+                        <td>L'acheteur déclare et rassure le bon fonctionnement de la machine avant la sortie de la boutique pour son entrée en jouissance.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 12</span></td>
+                        <td>En cas de litige, seuls les tribunaux de DOUALA seront compétents.</td>
+                    </tr>
+                    <tr>
+                        <td class="fs-num"><span class="fs-pill">Art. 13</span></td>
+                        <td>Les modalités définies à l'Article 4 impartissent aux parties en cas de résiliation et, l'un ou l'autre ne peut être notifié que par voie d'huissier.</td>
+                    </tr>
+                </table>
+
+                <!-- ============ GARANTIE ============ -->
+                <table t-if="warranty_label" class="fs-warranty fs-keep" style="width:100%; margin-top:10px;">
+                    <tr>
+                        <td style="padding:8px 14px;">
+                            <span class="fs-label" style="color:#1b4f8c;">Garantie et maintenance</span>
+                            <span style="font-size:12px; font-weight:800; color:#12304f; margin-left:8px;" t-esc="warranty_label"/>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ============ CLÔTURE ET SIGNATURES ============ -->
+                <div class="fs-keep">
+                    <div style="margin-top:10px; font-weight:700; color:#12304f;">
+                        Signé pour servir et valoir ce que de droit.
+                    </div>
+                    <div style="margin-top:4px; color:#374151;">
+                        Fait à DOUALA, le <strong t-field="o.invoice_date"/>
+                    </div>
+                    <table style="width:100%; margin-top:14px;">
+                        <tr>
+                            <td style="width:42%; text-align:center; vertical-align:top;">
+                                <div class="fs-label" style="font-size:10px; color:#12304f;">Le vendeur</div>
+                                <div style="height:52px;"></div>
+                                <div style="border-top:1px solid #94a3b8; margin:0 14%;"></div>
+                            </td>
+                            <td style="width:16%;"></td>
+                            <td style="width:42%; text-align:center; vertical-align:top;">
+                                <div class="fs-label" style="font-size:10px; color:#12304f;">L'acheteur</div>
+                                <div style="height:52px;"></div>
+                                <div style="border-top:1px solid #94a3b8; margin:0 14%;"></div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
 
         </t>
     </template>
