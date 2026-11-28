@@ -30,8 +30,9 @@
                 .fafa-invoice table, .fafa-invoice thead, .fafa-invoice tbody, .fafa-invoice tfoot, .fafa-invoice tr, .fafa-invoice td, .fafa-invoice th { border: none !important; background: transparent !important; box-shadow: none !important; }
                 .fafa-invoice .fi-strip td { background: #f3f6fa !important; }
                 .fafa-invoice .fi-strip td.fi-sep-left { border-left: 1px solid #dde4ec !important; }
-                .fafa-invoice .fi-lines th { background: #12304f !important; color: #ffffff !important; }
-                .fafa-invoice .fi-lines td { border-bottom: 1px solid #e8edf3 !important; }
+                .fafa-invoice .fi-lines th { background: #12304f !important; color: #ffffff !important; border: 1px solid #12304f !important; border-right-color: #2b4a6d !important; }
+                .fafa-invoice .fi-lines th:last-child { border-right-color: #12304f !important; }
+                .fafa-invoice .fi-lines td { border: 1px solid #cfd8e3 !important; }
                 .fafa-invoice .fi-lines tr.fi-alt td { background: #f8fafc !important; }
                 .fafa-invoice .fi-lines tr.fi-section td { background: #e8eef6 !important; }
                 .fafa-invoice .fi-total-head td { background: #12304f !important; color: #ffffff !important; }
@@ -51,6 +52,11 @@
                 .fafa-invoice .fi-unpaid { background: #fee2e2; color: #991b1b; }
                 .fafa-invoice .fi-keep { page-break-inside: avoid; }
             </style>
+
+            <!-- ============ DATE DE FACTURATION (sous l'en-tête de la société) ============ -->
+            <div style="text-align:right; font-size:14px; color:#12304f; margin-bottom:10px;">
+                Date de facturation : <strong t-field="o.invoice_date"/>
+            </div>
 
             <!-- ============ EN-TÊTE DU DOCUMENT : titre + client ============ -->
             <table style="width:100%; margin-top:4px;">
@@ -102,25 +108,19 @@
             <!-- ============ BANDEAU D'INFORMATIONS ============ -->
             <table class="fi-strip" style="width:100%; margin-top:14px;">
                 <tr>
-                    <td style="width:25%; padding:9px 14px; vertical-align:top;">
-                        <div class="fi-label">Date de facturation</div>
-                        <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
-                            <span t-field="o.invoice_date"/>
-                        </div>
-                    </td>
-                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                    <td style="width:33%; padding:9px 14px; vertical-align:top;">
                         <div class="fi-label">Échéance</div>
                         <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
                             <span t-field="o.invoice_date_due"/>
                         </div>
                     </td>
-                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                    <td class="fi-sep-left" style="width:33%; padding:9px 14px; vertical-align:top;">
                         <div class="fi-label">Établie par</div>
                         <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
                             <span t-esc="(o.invoice_user_id or o.create_uid).name"/>
                         </div>
                     </td>
-                    <td class="fi-sep-left" style="width:25%; padding:9px 14px; vertical-align:top;">
+                    <td class="fi-sep-left" style="width:33%; padding:9px 14px; vertical-align:top;">
                         <div class="fi-label">Source</div>
                         <div style="font-size:13px; font-weight:700; color:#12304f; margin-top:2px;">
                             <span t-esc="o.invoice_origin or o.ref or '-'"/>
