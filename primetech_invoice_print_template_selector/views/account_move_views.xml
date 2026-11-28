@@ -10,13 +10,27 @@
 
                 <button name="%(primetech_invoice_print_template_selector.action_print_invoice_wizard)d"
                         type="action"
-                        string="Modèles d'impression"
+                        string="Imprimer la facture"
                         class="btn-primary"
                         icon="fa-print"/>
 
             </xpath>
 
+            <!-- Factures et avoirs clients : l'impression passe uniquement par « Imprimer la facture ».
+                 Les deux boutons natifs « Imprimer » restent disponibles sur les autres pièces. -->
+            <xpath expr="(//header/button[@name='action_print_pdf'])[1]" position="attributes">
+                <attribute name="invisible">state != 'posted' or is_being_sent or invoice_pdf_report_id or move_type in ('entry', 'out_invoice', 'out_refund')</attribute>
+            </xpath>
+            <xpath expr="(//header/button[@name='action_print_pdf'])[2]" position="attributes">
+                <attribute name="invisible">state != 'posted' or (not is_being_sent and not invoice_pdf_report_id) or move_type in ('out_invoice', 'out_refund')</attribute>
+            </xpath>
+
         </field>
+    </record>
+
+    <!-- Retire l'impression native « PDF sans paiement » du menu Imprimer des factures -->
+    <record id="account.account_invoices_without_payment" model="ir.actions.report">
+        <field name="binding_model_id" eval="False"/>
     </record>
 
 </odoo>

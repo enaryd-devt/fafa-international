@@ -283,54 +283,57 @@
                                         line-height:1.3;
                                     ">
 
-                                        <!-- TOTAL HT -->
+                                        <!-- TOTAL HT : toujours affiché, mis en évidence -->
                                         <div style="
-                                            display:flex;
-                                            justify-content:space-between;
-                                            margin-bottom:6px;
-                                            font-size:13px;
-                                            color:#374151;
+                                            overflow:hidden;
+                                            
+                                            
+                                            margin:-12px -15px 8px -15px;
+                                            padding:10px 15px;
+                                            background:#1f4e78;
+                                            color:#ffffff;
+                                            border-radius:4px 4px 0 0;
+                                            font-size:17px;
+                                            font-weight:800;
                                          ">
-                                            <strong>Total HT :</strong>
-                                            <span t-field="o.amount_untaxed"/>
+                                            <span>Total HT :</span>
+                                            <span style="float:right;" t-field="o.amount_untaxed"/>
                                         </div>
 
-                                        <!-- TAXES (seulement si > 0) -->
-                                        <t t-if="o.amount_tax != 0">
+                                        <!-- TAXES et TOTAL TTC : uniquement si une taxe est appliquée -->
+                                        <t t-if="not o.currency_id.is_zero(o.amount_tax)">
                                             <div style="
-                                                display:flex;
-                                                justify-content:space-between;
+                                                overflow:hidden;
+                                                
                                                 margin-bottom:6px;
                                                 font-size:13px;
                                                 color:#374151;
                                             ">
                                                 <strong>Taxes :</strong>
 
-                                                <span t-esc="o.amount_tax"
+                                                <span style="float:right;" t-esc="o.amount_tax"
                                                     t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                             </div>
+                                            <div style="
+                                                overflow:hidden;
+                                                
+                                                padding-top:6px;
+                                                padding-bottom:6px;
+                                                border-top:1px solid #dce3ea;
+                                                font-size:14px;
+                                                font-weight:700;
+                                                color:#374151;
+                                                ">
+                                                <span>Total TTC :</span>
+                                                <span style="float:right;" t-field="o.amount_total"/>
+                                            </div>
                                         </t>
-
-                                        <!-- TOTAL TTC -->
-                                        <div style="
-                                            display:flex;
-                                            justify-content:space-between;
-                                            padding-top:6px;
-                                            padding-bottom:6px;
-                                            border-top:1px solid #dce3ea;
-                                            font-size:16px;
-                                            font-weight:700;
-                                            color:#1f4e78;
-                                            ">
-                                            <span>Total TTC :</span>
-                                            <span t-field="o.amount_total"/>
-                                        </div>
 
                                         <!-- MONTANT REGLE (seulement si paiement existant) -->
                                         <t t-if="o.amount_total - o.amount_residual > 0">
                                             <div style="
-                                                display:flex;
-                                                justify-content:space-between;
+                                                overflow:hidden;
+                                                
                                                 margin-top:8px;
                                                 margin-bottom:5px;
                                                 font-size:13px;
@@ -338,15 +341,15 @@
                                             ">
                                                 <strong>Réglé :</strong>
 
-                                                <span t-esc="o.amount_total - o.amount_residual"
+                                                <span style="float:right;" t-esc="o.amount_total - o.amount_residual"
                                                     t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
                                             </div>
                                         </t>
 
                                         <!-- RESTE -->
                                         <div style="
-                                            display:flex;
-                                            justify-content:space-between;
+                                            overflow:hidden;
+                                            
                                             padding-top:6px;
                                             border-top:1px dashed #cbd5e1;
                                             font-size:14px;
@@ -354,7 +357,7 @@
                                             color:#dc2626;
                                             ">
                                             <span>Reste à payer :</span>
-                                            <span t-field="o.amount_residual"/>
+                                            <span style="float:right;" t-field="o.amount_residual"/>
                                         </div>
 
                                         <!-- ETAT -->
